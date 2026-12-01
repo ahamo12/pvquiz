@@ -111,6 +111,12 @@
         background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;
         padding:5px 10px;border-radius:999px;letter-spacing:.05em;
       }
+      .play-status{
+        margin-top:12px;padding:11px 14px;border-radius:12px;text-align:center;
+        background:var(--surface2);border:1px solid var(--line);
+        font-size:13.5px;font-weight:700;color:var(--ink2);line-height:1.6;
+      }
+      .choices.locked .choice{opacity:.45}
       .play-overlay{
         position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:10px;
@@ -224,7 +230,7 @@
           <h2>あそびかた</h2>
           <ol>
             <li>再生ボタンを押すと、公式PVが<b>音あり</b>で流れます（タイトルが映らないよう、映像の上部は隠れています）</li>
-            <li>制限時間は<b>20秒</b>。早く答えるほど高得点！</li>
+            <li>制限時間は<b>20秒</b>。早く答えるほど高得点！YouTubeの広告が入ったときは、本編が始まってから20秒を数えます（広告中はタイマーが止まり、選択肢も選べません）</li>
             <li>選択肢は<b>同じアーティストの別曲</b>や<b>同年代の曲</b>で紛らわしくしてあります</li>
             <li>全<b>10問</b>、ランダム出題です</li>
           </ol>
@@ -257,17 +263,19 @@
         <div class="stage">
           <div class="crop"><div id="yt-holder"></div></div>
           <div class="shade-top"></div>
-          <span class="sound-badge">♪ 音あり再生中</span>
+          <span class="sound-badge" id="sound-badge">♪ 音あり再生中</span>
           <button class="play-overlay" id="play-overlay" type="button" aria-label="PVを再生する">
             <span class="play-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.5 1.8 1L21 13a1.2 1.2 0 0 0 0-2L7.8 2.9C7 2.4 6 2.9 6 3.8z"/></svg></span>
             <span class="p-main">タップでPV再生</span>
-            <span class="p-sub">音が出ます・ここから20秒カウント開始</span>
+            <span class="p-sub">音が出ます・本編が始まってから20秒カウント開始</span>
           </button>
           <div class="stage-msg hidden" id="stage-msg">
             <div id="stage-msg-text">この動画は埋め込み再生できませんでした。</div>
             <button class="btn-mini" id="btn-skip" type="button">この問題をスキップ</button>
           </div>
         </div>
+
+        <div class="play-status hidden" id="play-status" role="status"></div>
 
         <div class="q-label" id="q-label"><span class="live-dot"></span>このPVはどの曲？</div>
         <div class="choices" id="choices"></div>
@@ -440,26 +448,82 @@
         player.cueVideoById({ videoId: song.vid, startSeconds: song.start });
       }
       function onPlayerState(e){
-        if(e.data === YT.PlayerState.PLAYING){
-          if(!state.timerStarted && !state.answered) startTimer();
-          $("q-label").classList.add("playing");
-        }
-        if(e.data === YT.PlayerState.ENDED && !state.answered){
+        // PLAYINGになっても広告の可能性があるため、タイマーは本編判定（watchTick）側で開始する
+        if(e.data === YT.PlayerState.ENDED && !state.answered && state.phase === "main"){
           // 曲が終わったら再生位置を戻してループ
           try{ player.seekTo(state.song.start, true); player.playVideo(); }catch(err){}
         }
       }
       function onPlayerError(){
         if(state.answered) return;
-        stopTimer();
+        stopTimer(); stopWatch();
         $("stage-msg").classList.remove("hidden");
         $("stage-msg-text").textContent = "この動画は埋め込み再生できませんでした。スキップして次へ進めます。";
+      }
+
+      // ===== 本編開始の判定（広告が終わるまでタイマーを始めない） =====
+      // 広告は短く本編のMVは数分あるため、再生中の動画の長さで見分ける
+      var MAIN_MIN_SEC = 90; // これより短い動画は広告とみなす
+      function setPlayStatus(txt){
+        var el = $("play-status");
+        if(txt){ el.textContent = txt; el.classList.remove("hidden"); }
+        else { el.classList.add("hidden"); }
+      }
+      function startWatch(){
+        stopWatch();
+        state.unknownDurSince = 0;
+        state.watchId = setInterval(watchTick, 250);
+        watchTick();
+      }
+      function stopWatch(){ if(state.watchId){ clearInterval(state.watchId); state.watchId = null; } }
+      function watchTick(){
+        if(state.phase !== "waiting" || state.answered){ stopWatch(); return; }
+        if(!playerReady || !player){
+          setPlayStatus("読み込み中…本編が始まるとタイマーが動きます");
+          return;
+        }
+        var st, dur;
+        try{ st = player.getPlayerState(); dur = player.getDuration(); }catch(e){ return; }
+        if(st === YT.PlayerState.PLAYING){
+          if(dur && dur >= MAIN_MIN_SEC){ confirmMain(); return; }
+          if(dur && dur > 0){
+            // 長さが短い＝広告を再生中
+            state.unknownDurSince = 0;
+            setPlayStatus("広告再生中…本編が始まるとタイマーが動きます");
+            $("sound-badge").textContent = "広告再生中…";
+          } else {
+            // 長さが取れないまま再生が続く場合の保険（本編とみなす）
+            if(!state.unknownDurSince) state.unknownDurSince = Date.now();
+            else if(Date.now() - state.unknownDurSince > 10000){ confirmMain(); return; }
+            setPlayStatus("読み込み中…本編が始まるとタイマーが動きます");
+          }
+        } else {
+          setPlayStatus("読み込み中…本編が始まるとタイマーが動きます");
+        }
+      }
+      function confirmMain(){
+        if(state.phase === "main" || state.answered) return;
+        state.phase = "main";
+        stopWatch();
+        setPlayStatus(null);
+        $("sound-badge").textContent = "♪ 音あり再生中";
+        // 選択肢のロック解除
+        $("choices").classList.remove("locked");
+        $("choices").querySelectorAll(".choice").forEach(function(b){ b.disabled = false; });
+        $("q-label").classList.add("playing");
+        // 広告明けは再生位置が指定位置より前になっていることがあるので戻す
+        try{
+          var ct = player.getCurrentTime();
+          if(typeof ct === "number" && ct < state.song.start - 2) player.seekTo(state.song.start, true);
+        }catch(e){}
+        startTimer();
       }
 
       // ===== ゲーム状態 =====
       var state = {
         questions:[], idx:0, song:null, score:0, streak:0, maxStreak:0,
         answered:false, timerStarted:false, remain:TIME_LIMIT, timerId:null,
+        phase:"idle", watchId:null, unknownDurSince:0,
         results:[]
       };
 
@@ -473,8 +537,10 @@
 
       function loadQuestion(){
         state.song = state.questions[state.idx];
-        state.answered = false; state.timerStarted = false; state.remain = TIME_LIMIT;
-        stopTimer();
+        state.answered = false; state.timerStarted = false; state.phase = "idle"; state.remain = TIME_LIMIT;
+        stopTimer(); stopWatch();
+        setPlayStatus(null);
+        $("sound-badge").textContent = "♪ 音あり再生中";
         $("hud-q").textContent = "第" + (state.idx+1) + "問 / " + TOTAL_Q;
         $("hud-score").textContent = state.score;
         $("hud-streak").textContent = state.streak >= 2 ? "🔥 " + state.streak + "連続正解" : "";
@@ -491,9 +557,10 @@
         state.song.wrong.forEach(function(w){ opts.push({title:w[0], artist:w[1], correct:false}); });
         opts = shuffle(opts);
         var box = $("choices"); box.innerHTML = "";
+        box.classList.add("locked"); // 本編が始まるまで選択肢はロック
         opts.forEach(function(o){
           var b = document.createElement("button");
-          b.type = "button"; b.className = "choice";
+          b.type = "button"; b.className = "choice"; b.disabled = true;
           b.innerHTML = '<span class="c-title"></span><span class="c-artist"></span>';
           b.querySelector(".c-title").textContent = o.title;
           b.querySelector(".c-artist").textContent = o.artist;
@@ -519,7 +586,7 @@
 
       function timeUp(){
         if(state.answered) return;
-        state.answered = true; stopTimer();
+        state.answered = true; stopTimer(); stopWatch();
         try{ if(playerReady) player.pauseVideo(); }catch(e){}
         state.streak = 0;
         reveal(null, 0, true);
@@ -527,8 +594,8 @@
 
       function answer(btn, opt){
         if(state.answered) return;
-        if(!state.timerStarted) return; // 再生前に答えられないように
-        state.answered = true; stopTimer();
+        if(state.phase !== "main" || !state.timerStarted) return; // 本編が始まるまで答えられないように
+        state.answered = true; stopTimer(); stopWatch();
         var pts = 0;
         if(opt.correct){
           pts = 100 + Math.round(state.remain / TIME_LIMIT * 100);
@@ -586,7 +653,7 @@
       });
       $("btn-skip").addEventListener("click", function(){
         if(state.answered) return;
-        state.answered = true; stopTimer(); state.streak = 0;
+        state.answered = true; stopTimer(); stopWatch(); state.streak = 0;
         state.results.push({ song: state.song, ok:false, pts:0, skipped:true });
         state.idx++;
         if(state.idx >= TOTAL_Q) showResult(); else loadQuestion();
@@ -597,16 +664,16 @@
           if(actx.state==="suspended") actx.resume();
         }catch(e){}
         $("play-overlay").classList.add("hidden");
+        // ここからは「本編待ち」。広告が終わって本編が始まったらwatchTickがタイマーを開始する
+        state.phase = "waiting";
+        setPlayStatus("読み込み中…本編が始まるとタイマーが動きます");
+        startWatch();
         if(playerReady){
           try{
             player.unMute(); player.setVolume(100);
             player.seekTo(state.song.start, true);
             player.playVideo();
           }catch(e){}
-          // PLAYINGイベントが来ない環境向けの保険：2.5秒後にタイマー開始
-          setTimeout(function(){
-            if(!state.timerStarted && !state.answered) startTimer();
-          }, 2500);
         } else {
           // プレイヤー準備中の場合は少し待って再試行
           var tries = 0;
@@ -615,9 +682,9 @@
             if(playerReady){
               clearInterval(iv);
               try{ player.unMute(); player.setVolume(100); player.playVideo(); }catch(e){}
-              setTimeout(function(){ if(!state.timerStarted && !state.answered) startTimer(); }, 2500);
             } else if(tries > 20){
               clearInterval(iv);
+              stopWatch();
               $("stage-msg").classList.remove("hidden");
               $("stage-msg-text").textContent = "動画プレイヤーを読み込めませんでした。通信環境を確認するか、スキップしてください。";
             }
@@ -626,6 +693,7 @@
       });
 
       function showResult(){
+        stopWatch();
         try{ if(playerReady) player.stopVideo(); }catch(e){}
         var correct = state.results.filter(function(r){ return r.ok; }).length;
         var rank, word;
