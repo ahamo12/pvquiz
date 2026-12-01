@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>PV当てクイズ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#f6f3ee; --bg2:#efe9df; --surface:#ffffff; --surface2:#faf7f1;
+        --ink:#221d18; --ink2:#5c554b; --ink3:#8a8175;
+        --line:#e2dacb; --accent:#d92c2c; --accent-ink:#ffffff;
+        --good:#1d9e62; --good-bg:#e2f5ea; --bad:#d92c2c; --bad-bg:#fdeaea;
+        --gold:#e8a20c; --shadow:0 10px 30px rgba(60,40,10,.12);
+        --radius:18px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#16130f; --bg2:#100e0b; --surface:#221e19; --surface2:#2a251f;
+          --ink:#f3ede3; --ink2:#c9c0b2; --ink3:#968b7c;
+          --line:#3a342b; --accent:#ff4545; --accent-ink:#ffffff;
+          --good:#3ecf8e; --good-bg:#143527; --bad:#ff6b6b; --bad-bg:#3d1d1d;
+          --gold:#f5b82e; --shadow:0 10px 30px rgba(0,0,0,.45);
+        }
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        font-family:"Zen Kaku Gothic New",-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+        background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+        color:var(--ink); min-height:100vh;
+        -webkit-tap-highlight-color:transparent;
+      }
+      button{font-family:inherit; cursor:pointer}
+      .wrap{max-width:640px;margin:0 auto;padding:18px 16px calc(112px + env(safe-area-inset-bottom));}
+      .hidden{display:none !important}
+
+      /* ---------- start screen ---------- */
+      .hero{ text-align:center; padding:26px 6px 6px; }
+      .hero-badge{
+        display:inline-flex;align-items:center;gap:8px;
+        background:var(--ink);color:var(--bg);
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:700;font-size:13px;
+        padding:7px 14px;border-radius:999px;letter-spacing:.06em;
+      }
+      .hero-badge .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(217,44,44,.25)}
+      h1.title{
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;
+        font-size:clamp(40px,11vw,58px);line-height:1.08;margin:18px 0 6px;letter-spacing:.01em;
+      }
+      h1.title .pv{color:var(--accent)}
+      .hero-sub{color:var(--ink2);font-size:15px;line-height:1.7;margin:8px auto 0;max-width:30em}
+      .howto{
+        background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:var(--shadow);padding:18px 18px 8px;margin:24px 0 18px;text-align:left;
+      }
+      .howto h2{font-family:"M PLUS Rounded 1c",sans-serif;font-size:16px;margin:0 0 10px}
+      .howto ol{margin:0;padding:0 0 8px 1.3em;color:var(--ink2);font-size:14px;line-height:1.9}
+      .howto ol b{color:var(--ink)}
+      .stat-row{display:flex;gap:10px;margin:0 0 20px}
+      .stat{
+        flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:14px;
+        padding:12px 8px;text-align:center;
+      }
+      .stat .num{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:22px}
+      .stat .lbl{font-size:11.5px;color:var(--ink2);margin-top:2px}
+      .btn-primary{
+        display:block;width:100%;min-height:64px;border:none;border-radius:16px;
+        background:var(--accent);color:var(--accent-ink);
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:20px;letter-spacing:.04em;
+        box-shadow:0 8px 22px rgba(217,44,44,.32);
+      }
+      .btn-primary:active{transform:scale(.985)}
+      .note{color:var(--ink3);font-size:12px;line-height:1.7;text-align:center;margin:14px 4px 0}
+
+      /* ---------- game screen ---------- */
+      .hud{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+      .hud-q{
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:15px;
+        background:var(--ink);color:var(--bg);border-radius:999px;padding:7px 14px;white-space:nowrap;
+      }
+      .hud-score{margin-left:auto;text-align:right}
+      .hud-score .s-num{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:22px;line-height:1}
+      .hud-score .s-lbl{font-size:10.5px;color:var(--ink3)}
+      .streak{font-size:12px;font-weight:700;color:var(--gold);min-height:16px;text-align:right}
+      .timerbar{height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin-bottom:6px}
+      .timerbar > div{height:100%;width:100%;background:var(--good);border-radius:999px;transition:width .1s linear}
+      .timerbar.low > div{background:var(--accent)}
+      .timer-text{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:12px}
+      .timer-text .t-sec{font-weight:900;font-variant-numeric:tabular-nums}
+
+      .stage{
+        position:relative;border-radius:var(--radius);overflow:hidden;background:#000;
+        box-shadow:var(--shadow);aspect-ratio:16/9;border:1px solid var(--line);
+      }
+      .stage .crop{position:absolute;inset:0;overflow:hidden}
+      .stage iframe{
+        position:absolute;left:0;top:-15%;width:100%;height:130%;
+        border:0;pointer-events:none;
+      }
+      .stage .shade-top{
+        position:absolute;left:0;right:0;top:0;height:34px;pointer-events:none;
+        background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0));
+      }
+      .sound-badge{
+        position:absolute;top:10px;right:10px;z-index:5;
+        background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;
+        padding:5px 10px;border-radius:999px;letter-spacing:.05em;
+      }
+      .play-overlay{
+        position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;gap:10px;
+        background:rgba(8,6,4,.45);border:none;width:100%;color:#fff;
+      }
+      .play-circle{
+        width:76px;height:76px;border-radius:50%;background:var(--accent);
+        display:flex;align-items:center;justify-content:center;
+        box-shadow:0 10px 30px rgba(0,0,0,.45);
+      }
+      .play-circle svg{width:34px;height:34px;fill:#fff;margin-left:5px}
+      .play-overlay .p-main{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:17px}
+      .play-overlay .p-sub{font-size:12px;opacity:.85}
+      .stage-msg{
+        position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;gap:10px;
+        align-items:center;justify-content:center;background:rgba(8,6,4,.72);color:#fff;
+        text-align:center;padding:20px;font-size:14px;line-height:1.7;
+      }
+      .stage-msg .btn-mini{
+        min-height:44px;padding:0 20px;border-radius:999px;border:none;
+        background:#fff;color:#16130f;font-weight:800;font-size:14px;font-family:"M PLUS Rounded 1c",sans-serif;
+      }
+
+      .q-label{
+        display:flex;align-items:center;gap:8px;margin:18px 2px 10px;
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:16px;
+      }
+      .q-label .live-dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+      .q-label.playing .live-dot{background:var(--accent);animation:pulse 1s infinite}
+      @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+      @media (prefers-reduced-motion: reduce){ .q-label.playing .live-dot{animation:none} }
+      .choices{display:grid;grid-template-columns:1fr;gap:10px}
+      @media (min-width:560px){ .choices{grid-template-columns:1fr 1fr} }
+      .choice{
+        min-height:64px;text-align:left;border-radius:14px;padding:12px 16px;
+        background:var(--surface);border:2px solid var(--line);color:var(--ink);
+        display:flex;flex-direction:column;justify-content:center;gap:1px;
+      }
+      .choice .c-title{font-weight:900;font-size:16.5px;line-height:1.3}
+      .choice .c-artist{font-size:12.5px;color:var(--ink2)}
+      .choice:disabled{cursor:default;opacity:1}
+      .choice.correct{border-color:var(--good);background:var(--good-bg)}
+      .choice.correct .c-title::after{content:" ○";color:var(--good)}
+      .choice.wrong{border-color:var(--bad);background:var(--bad-bg)}
+      .choice.wrong .c-title::after{content:" ×";color:var(--bad)}
+      .choice.dim{opacity:.45}
+
+      .feedback{
+        margin-top:16px;border-radius:var(--radius);padding:16px 18px;
+        border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);
+      }
+      .feedback .f-head{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:19px}
+      .feedback.ok .f-head{color:var(--good)}
+      .feedback.ng .f-head{color:var(--bad)}
+      .feedback .f-answer{font-size:15px;margin-top:6px;line-height:1.6}
+      .feedback .f-answer b{font-size:17px}
+      .feedback .f-meta{color:var(--ink2);font-size:13px;margin-top:2px}
+      .feedback .f-points{font-weight:900;color:var(--gold);margin-top:6px;font-size:14px}
+      .feedback .f-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+      .btn-next{
+        flex:1;min-height:56px;border:none;border-radius:14px;background:var(--ink);color:var(--bg);
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:17px;min-width:150px;
+      }
+      .btn-yt{
+        min-height:56px;padding:0 18px;border-radius:14px;border:2px solid var(--line);
+        background:var(--surface2);color:var(--ink);font-weight:700;font-size:14px;
+        display:inline-flex;align-items:center;text-decoration:none;
+      }
+
+      /* ---------- result screen ---------- */
+      .result-card{
+        background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:var(--shadow);padding:24px 20px;text-align:center;margin-top:10px;
+      }
+      .rank{
+        font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;
+        font-size:84px;line-height:1;color:var(--gold);
+      }
+      .rank-word{font-weight:900;font-size:17px;margin-top:4px}
+      .result-score{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:40px;margin-top:14px}
+      .result-score small{font-size:15px;color:var(--ink2);font-weight:700}
+      .result-sub{color:var(--ink2);font-size:14px;margin-top:4px}
+      .review{margin:22px 0 6px;text-align:left}
+      .review h2{font-family:"M PLUS Rounded 1c",sans-serif;font-size:16px;margin:0 0 10px}
+      .review-item{
+        display:flex;gap:10px;align-items:flex-start;background:var(--surface);
+        border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;
+      }
+      .review-item .mark{font-weight:900;font-size:17px;line-height:1.4}
+      .review-item .mark.o{color:var(--good)} .review-item .mark.x{color:var(--bad)}
+      .review-item .r-main{flex:1;min-width:0}
+      .review-item .r-title{font-weight:900;font-size:15px}
+      .review-item .r-artist{font-size:12.5px;color:var(--ink2)}
+      .review-item .r-pts{font-size:12px;color:var(--ink3);white-space:nowrap;padding-top:3px}
+      .review-item a{font-size:12px;color:var(--accent);font-weight:700;text-decoration:none;white-space:nowrap;padding-top:4px}
+      footer{margin-top:26px;text-align:center;color:var(--ink3);font-size:11.5px;line-height:1.7}
+    </style>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="PV当てクイズ"><meta name="theme-color" content="#120c29"></head>
+  <body>
+    <div class="wrap">
+
+      <!-- ======= START ======= -->
+      <section id="screen-start">
+        <div class="hero">
+          <span class="hero-badge"><span class="dot"></span>OFFICIAL MUSIC VIDEO QUIZ</span>
+          <h1 class="title"><span class="pv">PV</span>当てクイズ</h1>
+          <p class="hero-sub">公式ミュージックビデオを再生して、<br />映像と音から曲名を当てる4択クイズ。</p>
+        </div>
+
+        <div class="howto">
+          <h2>あそびかた</h2>
+          <ol>
+            <li>再生ボタンを押すと、公式PVが<b>音あり</b>で流れます（タイトルが映らないよう、映像の上部は隠れています）</li>
+            <li>制限時間は<b>20秒</b>。早く答えるほど高得点！</li>
+            <li>選択肢は<b>同じアーティストの別曲</b>や<b>同年代の曲</b>で紛らわしくしてあります</li>
+            <li>全<b>10問</b>、ランダム出題です</li>
+          </ol>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat"><div class="num">10問</div><div class="lbl">1ゲーム</div></div>
+          <div class="stat"><div class="num">20秒</div><div class="lbl">制限時間／問</div></div>
+          <div class="stat"><div class="num">200点</div><div class="lbl">最高得点／問</div></div>
+        </div>
+
+        <button class="btn-primary" id="btn-start" type="button">▶ スタート</button>
+        <p class="note">収録曲は、公式MVがYouTubeにあり埋め込み再生できる有名曲だけを集めました（全33曲から出題）。Janne Da Arcの公式MVも8曲収録。音が出るので音量にご注意ください。</p>
+      </section>
+
+      <!-- ======= GAME ======= -->
+      <section id="screen-game" class="hidden">
+        <div class="hud">
+          <span class="hud-q" id="hud-q">第1問 / 10</span>
+          <div class="hud-score">
+            <div class="streak" id="hud-streak"></div>
+            <div class="s-num" id="hud-score">0</div>
+            <div class="s-lbl">SCORE</div>
+          </div>
+        </div>
+
+        <div class="timerbar" id="timerbar"><div id="timerfill"></div></div>
+        <div class="timer-text"><span>のこり時間</span><span class="t-sec" id="timer-sec">20.0秒</span></div>
+
+        <div class="stage">
+          <div class="crop"><div id="yt-holder"></div></div>
+          <div class="shade-top"></div>
+          <span class="sound-badge">♪ 音あり再生中</span>
+          <button class="play-overlay" id="play-overlay" type="button" aria-label="PVを再生する">
+            <span class="play-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.5 1.8 1L21 13a1.2 1.2 0 0 0 0-2L7.8 2.9C7 2.4 6 2.9 6 3.8z"/></svg></span>
+            <span class="p-main">タップでPV再生</span>
+            <span class="p-sub">音が出ます・ここから20秒カウント開始</span>
+          </button>
+          <div class="stage-msg hidden" id="stage-msg">
+            <div id="stage-msg-text">この動画は埋め込み再生できませんでした。</div>
+            <button class="btn-mini" id="btn-skip" type="button">この問題をスキップ</button>
+          </div>
+        </div>
+
+        <div class="q-label" id="q-label"><span class="live-dot"></span>このPVはどの曲？</div>
+        <div class="choices" id="choices"></div>
+
+        <div class="feedback hidden" id="feedback">
+          <div class="f-head" id="f-head"></div>
+          <div class="f-answer" id="f-answer"></div>
+          <div class="f-meta" id="f-meta"></div>
+          <div class="f-points" id="f-points"></div>
+          <div class="f-actions">
+            <a class="btn-yt" id="f-yt" href="#" target="_blank" rel="noopener">YouTubeで見る ↗</a>
+            <button class="btn-next" id="btn-next" type="button">次の問題へ →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======= RESULT ======= -->
+      <section id="screen-result" class="hidden">
+        <div class="result-card">
+          <div class="rank" id="r-rank">S</div>
+          <div class="rank-word" id="r-word"></div>
+          <div class="result-score"><span id="r-score">0</span><small> / 2000点</small></div>
+          <div class="result-sub" id="r-sub"></div>
+        </div>
+
+        <div class="review">
+          <h2>ふりかえり</h2>
+          <div id="review-list"></div>
+        </div>
+
+        <button class="btn-primary" id="btn-again" type="button">↻ もう一度あそぶ</button>
+      </section>
+
+      <footer>動画は各アーティストの公式YouTubeミュージックビデオを埋め込み再生しています。</footer>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+      // ===== 収録曲（公式MVのYouTube動画IDは実在確認済み・埋め込み再生可のもののみ） =====
+      // wrong: 同じアーティストの別曲＋同年代の曲で紛らわしく
+      var SONGS = [
+        {title:"ポリリズム", artist:"Perfume", year:2007, vid:"KbiSxunJatM", start:45,
+         wrong:[["チョコレイト・ディスコ","Perfume"],["ワンルーム・ディスコ","Perfume"],["PONPONPON","きゃりーぱみゅぱみゅ"]]},
+        {title:"PONPONPON", artist:"きゃりーぱみゅぱみゅ", year:2011, vid:"yzC4hFK5P3g", start:50,
+         wrong:[["ファッションモンスター","きゃりーぱみゅぱみゅ"],["つけまつける","きゃりーぱみゅぱみゅ"],["ポリリズム","Perfume"]]},
+        {title:"RPG", artist:"SEKAI NO OWARI", year:2013, vid:"Mi9uNu35Gmk", start:40,
+         wrong:[["Dragon Night","SEKAI NO OWARI"],["炎と森のカーニバル","SEKAI NO OWARI"],["高嶺の花子さん","back number"]]},
+        {title:"高嶺の花子さん", artist:"back number", year:2013, vid:"SII-S-zCg-c", start:45,
+         wrong:[["クリスマスソング","back number"],["ヒロイン","back number"],["RPG","SEKAI NO OWARI"]]},
+        {title:"SUN", artist:"星野源", year:2015, vid:"7gcCRAl58u4", start:40,
+         wrong:[["恋","星野源"],["Family Song","星野源"],["前前前世","RADWIMPS"]]},
+        {title:"恋", artist:"星野源", year:2016, vid:"jhOVibLEDhA", start:35,
+         wrong:[["SUN","星野源"],["Family Song","星野源"],["前前前世","RADWIMPS"]]},
+        {title:"前前前世", artist:"RADWIMPS", year:2016, vid:"PDSkFeMVNFs", start:50,
+         wrong:[["スパークル","RADWIMPS"],["なんでもないや","RADWIMPS"],["恋","星野源"]]},
+        {title:"猫", artist:"DISH//", year:2017, vid:"es-TULCdfvQ", start:40,
+         wrong:[["沈丁花","DISH//"],["勝手にMY SOUL","DISH//"],["マリーゴールド","あいみょん"]]},
+        {title:"Lemon", artist:"米津玄師", year:2018, vid:"SX_ViT4Ra7k", start:60,
+         wrong:[["アイネクライネ","米津玄師"],["LOSER","米津玄師"],["マリーゴールド","あいみょん"]]},
+        {title:"マリーゴールド", artist:"あいみょん", year:2018, vid:"0xSiBpUdW4E", start:45,
+         wrong:[["裸の心","あいみょん"],["君はロックを聴かない","あいみょん"],["Lemon","米津玄師"]]},
+        {title:"青と夏", artist:"Mrs. GREEN APPLE", year:2018, vid:"m34DPnRUfMU", start:40,
+         wrong:[["インフェルノ","Mrs. GREEN APPLE"],["ダンスホール","Mrs. GREEN APPLE"],["ノーダウト","Official髭男dism"]]},
+        {title:"ノーダウト", artist:"Official髭男dism", year:2018, vid:"EHw005ZqCXk", start:40,
+         wrong:[["Pretender","Official髭男dism"],["宿命","Official髭男dism"],["青と夏","Mrs. GREEN APPLE"]]},
+        {title:"Pretender", artist:"Official髭男dism", year:2019, vid:"TQ8WlA2GXbk", start:50,
+         wrong:[["ノーダウト","Official髭男dism"],["宿命","Official髭男dism"],["白日","King Gnu"]]},
+        {title:"白日", artist:"King Gnu", year:2019, vid:"ony539T074w", start:45,
+         wrong:[["一途","King Gnu"],["三文小説","King Gnu"],["Pretender","Official髭男dism"]]},
+        {title:"紅蓮華", artist:"LiSA", year:2019, vid:"CwkzK-F0Y00", start:30,
+         wrong:[["炎","LiSA"],["明け星","LiSA"],["夜に駆ける","YOASOBI"]]},
+        {title:"夜に駆ける", artist:"YOASOBI", year:2019, vid:"x8VYWazR5mE", start:40,
+         wrong:[["群青","YOASOBI"],["怪物","YOASOBI"],["紅蓮華","LiSA"]]},
+        {title:"うっせぇわ", artist:"Ado", year:2020, vid:"Qp3b-RXtz4w", start:35,
+         wrong:[["踊","Ado"],["ギラギラ","Ado"],["怪獣の花唄","Vaundy"]]},
+        {title:"怪獣の花唄", artist:"Vaundy", year:2020, vid:"UM9XNpgrqVk", start:40,
+         wrong:[["不可幸力","Vaundy"],["踊り子","Vaundy"],["うっせぇわ","Ado"]]},
+        {title:"群青", artist:"YOASOBI", year:2020, vid:"Y4nEEZwckuU", start:45,
+         wrong:[["夜に駆ける","YOASOBI"],["怪物","YOASOBI"],["Mela!","緑黄色社会"]]},
+        {title:"Mela!", artist:"緑黄色社会", year:2020, vid:"aRDURmIYBZ4", start:35,
+         wrong:[["キャラクター","緑黄色社会"],["サボテン","緑黄色社会"],["群青","YOASOBI"]]},
+        {title:"きらり", artist:"藤井風", year:2021, vid:"TcLLpZBWsck", start:40,
+         wrong:[["何なんw","藤井風"],["死ぬのがいいわ","藤井風"],["Habit","SEKAI NO OWARI"]]},
+        {title:"Habit", artist:"SEKAI NO OWARI", year:2022, vid:"8OZDgBmehbA", start:35,
+         wrong:[["RPG","SEKAI NO OWARI"],["Dragon Night","SEKAI NO OWARI"],["きらり","藤井風"]]},
+        {title:"KICK BACK", artist:"米津玄師", year:2022, vid:"M2cckDmNLMI", start:30,
+         wrong:[["Lemon","米津玄師"],["感電","米津玄師"],["第ゼロ感","10-FEET"]]},
+        {title:"第ゼロ感", artist:"10-FEET", year:2022, vid:"EsJGbHJyXYc", start:40,
+         wrong:[["その向こうへ","10-FEET"],["ヒトリセカイ","10-FEET"],["KICK BACK","米津玄師"]]},
+        {title:"アイドル", artist:"YOASOBI", year:2023, vid:"ZRtdQ81jPUQ", start:45,
+         wrong:[["夜に駆ける","YOASOBI"],["群青","YOASOBI"],["KICK BACK","米津玄師"]]},
+        {title:"RED ZONE", artist:"Janne Da Arc", year:1999, vid:"3kgkZ7vHIp8", start:35,
+         wrong:[["Lunatic Gate","Janne Da Arc"],["Mysterious","Janne Da Arc"],["EDEN〜君がいない〜","Janne Da Arc"]]},
+        {title:"Lunatic Gate", artist:"Janne Da Arc", year:1999, vid:"AM_h4U7cQFI", start:35,
+         wrong:[["RED ZONE","Janne Da Arc"],["EDEN〜君がいない〜","Janne Da Arc"],["Shining ray","Janne Da Arc"]]},
+        {title:"EDEN〜君がいない〜", artist:"Janne Da Arc", year:2000, vid:"2Y7CJjWpQqw", start:40,
+         wrong:[["Lunatic Gate","Janne Da Arc"],["霞ゆく空背にして","Janne Da Arc"],["月光花","Janne Da Arc"]]},
+        {title:"Mysterious", artist:"Janne Da Arc", year:2000, vid:"scbQHij40-w", start:35,
+         wrong:[["RED ZONE","Janne Da Arc"],["Shining ray","Janne Da Arc"],["メビウス","Janne Da Arc"]]},
+        {title:"Shining ray", artist:"Janne Da Arc", year:2002, vid:"VpWhEyYmlP4", start:35,
+         wrong:[["Mysterious","Janne Da Arc"],["メビウス","Janne Da Arc"],["RED ZONE","Janne Da Arc"]]},
+        {title:"霞ゆく空背にして", artist:"Janne Da Arc", year:2003, vid:"tDIwukE13wY", start:40,
+         wrong:[["EDEN〜君がいない〜","Janne Da Arc"],["月光花","Janne Da Arc"],["Lunatic Gate","Janne Da Arc"]]},
+        {title:"月光花", artist:"Janne Da Arc", year:2005, vid:"tHk4thfcL9Q", start:45,
+         wrong:[["霞ゆく空背にして","Janne Da Arc"],["メビウス","Janne Da Arc"],["Shining ray","Janne Da Arc"]]},
+        {title:"メビウス", artist:"Janne Da Arc", year:2006, vid:"a3BZpGrRF2E", start:35,
+         wrong:[["月光花","Janne Da Arc"],["Shining ray","Janne Da Arc"],["EDEN〜君がいない〜","Janne Da Arc"]]}
+      ];
+
+      var TOTAL_Q = 10, TIME_LIMIT = 20;
+      var $ = function(id){ return document.getElementById(id); };
+      var screens = { start:$("screen-start"), game:$("screen-game"), result:$("screen-result") };
+      function show(name){
+        Object.keys(screens).forEach(function(k){ screens[k].classList.toggle("hidden", k!==name); });
+        window.scrollTo(0,0);
+      }
+      function shuffle(a){
+        var arr = a.slice();
+        for(var i=arr.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; }
+        return arr;
+      }
+
+      // ===== 効果音（WebAudio・短いシンセ音） =====
+      var actx = null;
+      function beep(freq, t0, dur, type, vol){
+        if(!actx) return;
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = type||"sine"; o.frequency.value = freq;
+        var s = actx.currentTime + t0;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(vol||0.15, s+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, s+dur);
+        o.connect(g); g.connect(actx.destination);
+        o.start(s); o.stop(s+dur+0.05);
+      }
+      function sfx(ok){
+        try{
+          if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+          if(actx.state==="suspended") actx.resume();
+          if(ok){ beep(660,0,.12,"sine",.16); beep(880,.1,.12,"sine",.16); beep(1320,.2,.22,"sine",.16); }
+          else { beep(220,0,.18,"square",.07); beep(160,.14,.26,"square",.07); }
+        }catch(e){}
+      }
+
+      // ===== YouTube Player =====
+      var player = null, playerReady = false, apiReady = false;
+      var pendingSong = null;
+      window.onYouTubeIframeAPIReady = function(){ apiReady = true; createPlayer(); };
+      function createPlayer(){
+        if(player || !window.YT || !YT.Player) return;
+        player = new YT.Player("yt-holder", {
+          width:"100%", height:"100%",
+          playerVars:{ controls:0, disablekb:1, modestbranding:1, rel:0, playsinline:1, iv_load_policy:3, fs:0 },
+          events:{
+            onReady:function(){ playerReady = true; if(pendingSong){ cueSong(pendingSong); } },
+            onStateChange:onPlayerState,
+            onError:onPlayerError
+          }
+        });
+      }
+      // APIスクリプトが先に読み込まれていた場合の保険
+      var apiWait = setInterval(function(){
+        if(window.YT && YT.Player && !apiReady){ apiReady = true; createPlayer(); }
+        if(playerReady) clearInterval(apiWait);
+      }, 500);
+
+      function cueSong(song){
+        pendingSong = song;
+        if(!playerReady) return;
+        player.cueVideoById({ videoId: song.vid, startSeconds: song.start });
+      }
+      function onPlayerState(e){
+        if(e.data === YT.PlayerState.PLAYING){
+          if(!state.timerStarted && !state.answered) startTimer();
+          $("q-label").classList.add("playing");
+        }
+        if(e.data === YT.PlayerState.ENDED && !state.answered){
+          // 曲が終わったら再生位置を戻してループ
+          try{ player.seekTo(state.song.start, true); player.playVideo(); }catch(err){}
+        }
+      }
+      function onPlayerError(){
+        if(state.answered) return;
+        stopTimer();
+        $("stage-msg").classList.remove("hidden");
+        $("stage-msg-text").textContent = "この動画は埋め込み再生できませんでした。スキップして次へ進めます。";
+      }
+
+      // ===== ゲーム状態 =====
+      var state = {
+        questions:[], idx:0, song:null, score:0, streak:0, maxStreak:0,
+        answered:false, timerStarted:false, remain:TIME_LIMIT, timerId:null,
+        results:[]
+      };
+
+      function startGame(){
+        sfx(true);
+        state.questions = shuffle(SONGS).slice(0, TOTAL_Q);
+        state.idx = 0; state.score = 0; state.streak = 0; state.maxStreak = 0; state.results = [];
+        show("game");
+        loadQuestion();
+      }
+
+      function loadQuestion(){
+        state.song = state.questions[state.idx];
+        state.answered = false; state.timerStarted = false; state.remain = TIME_LIMIT;
+        stopTimer();
+        $("hud-q").textContent = "第" + (state.idx+1) + "問 / " + TOTAL_Q;
+        $("hud-score").textContent = state.score;
+        $("hud-streak").textContent = state.streak >= 2 ? "🔥 " + state.streak + "連続正解" : "";
+        $("timerfill").style.width = "100%";
+        $("timerbar").classList.remove("low");
+        $("timer-sec").textContent = TIME_LIMIT.toFixed(1) + "秒";
+        $("feedback").classList.add("hidden");
+        $("stage-msg").classList.add("hidden");
+        $("play-overlay").classList.remove("hidden");
+        $("q-label").classList.remove("playing");
+
+        // 選択肢（正解＋wrong3つ）をシャッフル
+        var opts = [{title:state.song.title, artist:state.song.artist, correct:true}];
+        state.song.wrong.forEach(function(w){ opts.push({title:w[0], artist:w[1], correct:false}); });
+        opts = shuffle(opts);
+        var box = $("choices"); box.innerHTML = "";
+        opts.forEach(function(o){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "choice";
+          b.innerHTML = '<span class="c-title"></span><span class="c-artist"></span>';
+          b.querySelector(".c-title").textContent = o.title;
+          b.querySelector(".c-artist").textContent = o.artist;
+          b.addEventListener("click", function(){ answer(b, o); });
+          box.appendChild(b);
+        });
+
+        cueSong(state.song);
+      }
+
+      function startTimer(){
+        state.timerStarted = true;
+        stopTimer();
+        state.timerId = setInterval(function(){
+          state.remain = Math.max(0, state.remain - 0.1);
+          $("timerfill").style.width = (state.remain / TIME_LIMIT * 100) + "%";
+          $("timer-sec").textContent = state.remain.toFixed(1) + "秒";
+          if(state.remain <= 5) $("timerbar").classList.add("low");
+          if(state.remain <= 0){ timeUp(); }
+        }, 100);
+      }
+      function stopTimer(){ if(state.timerId){ clearInterval(state.timerId); state.timerId = null; } }
+
+      function timeUp(){
+        if(state.answered) return;
+        state.answered = true; stopTimer();
+        try{ if(playerReady) player.pauseVideo(); }catch(e){}
+        state.streak = 0;
+        reveal(null, 0, true);
+      }
+
+      function answer(btn, opt){
+        if(state.answered) return;
+        if(!state.timerStarted) return; // 再生前に答えられないように
+        state.answered = true; stopTimer();
+        var pts = 0;
+        if(opt.correct){
+          pts = 100 + Math.round(state.remain / TIME_LIMIT * 100);
+          state.score += pts;
+          state.streak++; state.maxStreak = Math.max(state.maxStreak, state.streak);
+        } else {
+          state.streak = 0;
+        }
+        sfx(opt.correct);
+        reveal(btn, pts, false);
+      }
+
+      function reveal(chosenBtn, pts, timedOut){
+        // 選択肢の色付け
+        var btns = $("choices").querySelectorAll(".choice");
+        btns.forEach(function(b){
+          b.disabled = true;
+          var t = b.querySelector(".c-title").textContent;
+          var a = b.querySelector(".c-artist").textContent;
+          var isCorrect = (t === state.song.title && a === state.song.artist);
+          if(isCorrect) b.classList.add("correct");
+          else if(b === chosenBtn) b.classList.add("wrong");
+          else b.classList.add("dim");
+        });
+        state.results.push({
+          song: state.song,
+          ok: !!chosenBtn && pts > 0,
+          pts: pts,
+          timedOut: timedOut
+        });
+        $("hud-score").textContent = state.score;
+        $("hud-streak").textContent = state.streak >= 2 ? "🔥 " + state.streak + "連続正解" : "";
+
+        var f = $("feedback");
+        f.classList.remove("hidden","ok","ng");
+        var ok = pts > 0;
+        f.classList.add(ok ? "ok" : "ng");
+        $("f-head").textContent = timedOut ? "⏰ 時間切れ…" : (ok ? "🎉 正解！" : "😢 残念…");
+        $("f-answer").innerHTML = "正解は <b></b>";
+        $("f-answer").querySelector("b").textContent = "「" + state.song.title + "」";
+        $("f-meta").textContent = state.song.artist + " ・ " + state.song.year + "年";
+        $("f-points").textContent = ok ? "+" + pts + "点（速さボーナス込み）" : "0点";
+        $("f-yt").href = "https://www.youtube.com/watch?v=" + state.song.vid;
+        $("btn-next").textContent = (state.idx + 1 >= TOTAL_Q) ? "結果を見る →" : "次の問題へ →";
+        f.scrollIntoView({behavior:"smooth", block:"nearest"});
+      }
+
+      // ===== イベント =====
+      $("btn-start").addEventListener("click", startGame);
+      $("btn-again").addEventListener("click", startGame);
+      $("btn-next").addEventListener("click", function(){
+        try{ if(playerReady) player.pauseVideo(); }catch(e){}
+        state.idx++;
+        if(state.idx >= TOTAL_Q) showResult(); else loadQuestion();
+      });
+      $("btn-skip").addEventListener("click", function(){
+        if(state.answered) return;
+        state.answered = true; stopTimer(); state.streak = 0;
+        state.results.push({ song: state.song, ok:false, pts:0, skipped:true });
+        state.idx++;
+        if(state.idx >= TOTAL_Q) showResult(); else loadQuestion();
+      });
+      $("play-overlay").addEventListener("click", function(){
+        try{
+          if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+          if(actx.state==="suspended") actx.resume();
+        }catch(e){}
+        $("play-overlay").classList.add("hidden");
+        if(playerReady){
+          try{
+            player.unMute(); player.setVolume(100);
+            player.seekTo(state.song.start, true);
+            player.playVideo();
+          }catch(e){}
+          // PLAYINGイベントが来ない環境向けの保険：2.5秒後にタイマー開始
+          setTimeout(function(){
+            if(!state.timerStarted && !state.answered) startTimer();
+          }, 2500);
+        } else {
+          // プレイヤー準備中の場合は少し待って再試行
+          var tries = 0;
+          var iv = setInterval(function(){
+            tries++;
+            if(playerReady){
+              clearInterval(iv);
+              try{ player.unMute(); player.setVolume(100); player.playVideo(); }catch(e){}
+              setTimeout(function(){ if(!state.timerStarted && !state.answered) startTimer(); }, 2500);
+            } else if(tries > 20){
+              clearInterval(iv);
+              $("stage-msg").classList.remove("hidden");
+              $("stage-msg-text").textContent = "動画プレイヤーを読み込めませんでした。通信環境を確認するか、スキップしてください。";
+            }
+          }, 300);
+        }
+      });
+
+      function showResult(){
+        try{ if(playerReady) player.stopVideo(); }catch(e){}
+        var correct = state.results.filter(function(r){ return r.ok; }).length;
+        var rank, word;
+        if(state.score >= 1700){ rank="S"; word="PVマスター！映像だけでほぼ完璧"; }
+        else if(state.score >= 1400){ rank="A"; word="すごい！かなりのPV通"; }
+        else if(state.score >= 1100){ rank="B"; word="いい感じ！あと少しで上位"; }
+        else if(state.score >= 800){ rank="C"; word="まずまず。PVを見直してみよう"; }
+        else { rank="D"; word="これから！有名PVをチェック"; }
+        $("r-rank").textContent = rank;
+        $("r-word").textContent = word;
+        $("r-score").textContent = state.score;
+        $("r-sub").textContent = correct + " / " + TOTAL_Q + "問正解 ・ 最大" + state.maxStreak + "連続正解";
+
+        var list = $("review-list"); list.innerHTML = "";
+        state.results.forEach(function(r, i){
+          var div = document.createElement("div");
+          div.className = "review-item";
+          div.innerHTML =
+            '<span class="mark ' + (r.ok ? "o" : "x") + '">' + (r.ok ? "○" : "×") + '</span>' +
+            '<span class="r-main"><span class="r-title"></span><br /><span class="r-artist"></span></span>' +
+            '<span class="r-pts">' + (r.skipped ? "スキップ" : (r.pts + "点")) + '</span>';
+          div.querySelector(".r-title").textContent = "Q" + (i+1) + "．「" + r.song.title + "」";
+          div.querySelector(".r-artist").textContent = r.song.artist + " ・ " + r.song.year + "年";
+          var a = document.createElement("a");
+          a.href = "https://www.youtube.com/watch?v=" + r.song.vid;
+          a.target = "_blank"; a.rel = "noopener"; a.textContent = "MVを見る ↗";
+          div.appendChild(a);
+          list.appendChild(div);
+        });
+        show("result");
+      }
+    </script>
+  </body>
+</html>
